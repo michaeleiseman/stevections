@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connections</title>
+    <title>Stevections</title>
     <style>
         html, body {
             -webkit-text-size-adjust: 100%;
@@ -303,9 +303,9 @@
             resize() {
                 let width = getRectInEm(game.element).width;
                 game.cardWidth = (width - 5 * game.gap) / 4;
-                for(let row = 0; row < game.categories.length; row++) {
+                for(let row = game.matchedCategories.length; row < game.categories.length - game.matchedCategories.length; row++) {
                     for(let col = 0; col < game.categories[row].clues.length; col++) {
-                        let cell = game.cells[4 * row + col];
+                        let cell = game.cells[4 * (row - game.matchedCategories.length) + col];
                         cell.left = col * (game.cardWidth + game.gap) + game.gap;
                         if(row == game.categories.length - 1) {
                             cell.left = 1.5 * (game.cardWidth + game.gap) + game.gap;
