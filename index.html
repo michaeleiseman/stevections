@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connections</title>
+    <style>
+        html, body {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+        body {
+            margin: 0px;
+            font-size: clamp(18px, 4vw, 36px);
+        }
+        #game {
+            position: relative;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 900px;
+            height: 24.5em;
+            box-sizing: border-box;
+        }
+        .card {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 4.5em;
+            border-radius: 0.3em;
+            background-color: rgb(237, 237, 226);
+            font-weight: bold;
+            font-size: 1em;
+            cursor: pointer;
+            /* Removes the blue/gray flash on tap in mobile Chrome and Safari */
+            -webkit-tap-highlight-color: transparent;
+            
+            /* Prevents the browser from highlighting/selecting the text */
+            user-select: none;
+            -webkit-user-select: none; /* Safari/older WebKit support */
+            
+            /* Prevents browser touch gestures like pull-to-refresh or double-tap zoom */
+            touch-action: manipulation;
+            animation-name: deselect;
+            animation-duration: 0.5s;
+            animation-fill-mode: forwards;
+        }
+        .selected {
+            background-color: black;
+            color: white;
+            animation-name: select;
+            animation-duration: 0.5s;
+            animation-fill-mode: forwards;
+        }
+         @keyframes select {
+            from {
+                background-color: rgb(237, 237, 226);
+                color: black;
+            }
+            to {
+                background-color: black;
+                color: white
+            }
+        }
+        @keyframes deselect {
+            from {
+                background-color: black;
+                color: white;
+            }
+            to {
+                background-color: rgb(237, 237, 226);
+                color: black;
+            }
+        }
+        p {
+            text-align: center;
+            font-size: 1.25em;
+            font-family: Arial, Helvetica, sans-serif;
+            color: rgb(18, 18, 18);
+        }
+        span {
+            text-align: center;
+            font-family:Arial, Helvetica, sans-serif;
+            cursor: pointer;
+        }
+        #mistakes {
+            margin-top: 2em;
+            margin-bottom: 2em;
+            display: flex;
+            justify-content: center;
+            gap: 0.25em;
+            color: rgb(90, 89, 78);
+            font-family:Arial, Helvetica, sans-serif;
+            font-size: clamp(24px, 4vw, 36px);
+        }
+        .dot {
+            display: inline-block;
+            height: 1em;
+            width: 1em;
+            background-color: black;
+            border-radius: 100%;
+        }
+        #submit {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        button {
+            /* Border & Pill Shape */
+            border: 1px solid black;
+            border-radius: 9999px;
+            /* Spacing & Styling */
+            padding: 0.4em 1em;
+            background-color: #ffffff;
+            cursor: pointer;
+            margin-left: 0.2em;
+            margin-right: 0.2em;
+            font-size: clamp(24px, 4vw, 36px);
+            /* Removes the blue/gray flash on tap in mobile Chrome and Safari */
+            -webkit-tap-highlight-color: transparent;
+            
+            /* Prevents the browser from highlighting/selecting the text */
+            user-select: none;
+            -webkit-user-select: none; /* Safari/older WebKit support */
+            
+            /* Prevents browser touch gestures like pull-to-refresh or double-tap zoom */
+            touch-action: manipulation; 
+        }
+        button:disabled {
+            cursor:text;
+            border-color: #909090;
+        }
+        .banner {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 4.5em;
+            color: rgb(18, 18, 18);
+            gap: 0.25em;
+        }
+        .green {
+            background-color: rgb(160, 195, 90);
+        }
+        .blue {
+            background-color: rgb(176, 196, 239);
+        }
+        .yellow {
+            background-color: rgb(249, 223, 109);
+        }
+        .purple {
+            background-color: rgb(186, 129, 197);
+        }
+        .name {
+            font-weight: bold;
+            font-size: 1.25em;
+        }
+        .clues {
+            font-size: 1.25em;
+        }
+        #toast {
+            background-color: black;
+            color: white;
+            font-size: 1.25em;
+            padding: 0.5em;
+            opacity: 0;
+            position: absolute;
+            left: 70%;
+            top: 5%;
+        }
+    </style>
+</head>
+<body>
+    <p>Create four groups of four!</p>
+    <div class="completed"></div>
+    <div id="game"></div>
+    <div id="mistakes">
+        <div>Mistakes Remaining:</div>
+        <div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+        </div>
+    </div>
+    <div id="submit">
+         <button>Shuffle</button>
+        <button disabled>Deselect All</button>
+        <button disabled>Submit</button>
+    </div>
+    <span id="toast"></span>
+    <script>
+        class Game {
+            constructor(element, categories) {
+                this.element = element;
+                let width = getRectInEm(element).width;
+                this.gap = 0.5
+                this.cardWidth = (width - 5 * this.gap) / 4;
+                this.categories = categories;
+                this.matchedCategories = [];
+                this.element.game = this;
+                this.cards = [];
+                for(let category of this.categories) {
+                    for(let clue of category.clues) {
+                        this.cards.push(new Card(category, clue.toUpperCase(), this));
+                    }
+                }
+                this.cells = this.createCells();
+                this.cards = this.shuffleCards();
+                this.placeCards();
+                this.shuffleButton = document.getElementsByTagName("button")[0];
+                this.shuffleButton.game = this;
+                this.shuffleButton.addEventListener("click", this.shuffle, false);
+                this.selectedCards = [];
+                this.deselectButton = document.getElementsByTagName("button")[1];
+                this.deselectButton.game = this;
+                this.submit = document.getElementsByTagName("button")[2];
+                this.submit.game = this;
+                this.counter = null;
+                this.timer = null;
+                this.sine = [0, 0.309, 0.588, 0.809, 0.951, 1, 0.951, 0.809, 0.588, 0.309, 0, -0.309, -0.588, -0.809, -0.951, -1, -0.951, -0.809, -0.588, -0.309];
+            }
+            enter(event) {
+                event.preventDefault();
+                let selectedCards = this.game.selectedCards;
+                let categories = selectedCards.map(card => card.category.name);
+                //sort the cards from left to right and top to bottom
+                this.game.selectedCards = selectedCards.sort(function(a,b) {
+                    if(a.cell.col != b.cell.col) {
+                        return a.cell.col - b.cell.col;
+                    }
+                    return a.cell.row - b.cell.row;
+                } );
+                let match = false;
+                //if all of the selected cards come from the same category
+                if(categories[0] == categories[1] && categories[1] == categories[2] && categories[2] == categories[3]) {
+                    match = true;
+                }
+                this.game.bounceCards(match);
+            }
+            getMistakesRemaining() {
+                return document.getElementsByClassName("dot").length;
+            }
+            //This randomizes the cards
+            shuffleCards() {
+                let shuffledCards = [];
+                while(this.cards.length > 0) {
+                    let index = Math.floor(this.cards.length * Math.random())
+                    shuffledCards.push(this.cards.splice(index, 1)[0]);
+                }
+                return shuffledCards;
+            }
+            //This reshuffles the cards when the user presses the shuffle button
+            shuffle() {
+                game.cards = game.shuffleCards();
+                game.placeCards();
+            }
+            placeCards() {
+                for(let i = 0; i < this.cards.length; i++) {
+                    this.cards[i].place(this.cells[i]);
+                }
+            }
+            removeCards(category) {
+                this.cards = this.cards.filter(card => card.category != category);
+            }
+            removeCells(category) {
+                for(let card of category.cards) {
+                    this.cells.splice(this.cells.indexOf(card.cell), 1);
+                }
+            }
+            deselect(event) {
+                if(event) {
+                    event.preventDefault();
+                }
+                while(game.selectedCards.length > 0) {
+                    game.selectedCards[0].deselect();
+                }
+            }
+            //cells are the positions in the game element used to place cards by absolute positioning
+            createCells() {
+                let cells = [];
+                for(let row = 0; row < this.categories.length; row++) {
+                    for(let col = 0; col < this.categories[0].clues.length; col++) {
+                        let left = col * (this.cardWidth + this.gap) + this.gap;
+                        if(row == this.categories.length - 1) {
+                            left = 1.5 * (this.cardWidth + this.gap) + this.gap;
+                        }
+                        cells.push(
+                            {
+                                left: left,
+                                top: row * (4.5 + this.gap),
+                                row: row,
+                                col: col,
+                                card: null
+                            }
+                        );
+                    }
+                }
+                return cells;
+            }
+            resize() {
+                let width = getRectInEm(game.element).width;
+                game.cardWidth = (width - 5 * game.gap) / 4;
+                for(let row = 0; row < game.categories.length; row++) {
+                    for(let col = 0; col < game.categories[0].clues.length; col++) {
+                        let cell = game.cells[4 * row + col];
+                        cell.left = col * (game.cardWidth + game.gap) + game.gap;
+                        if(row == game.categories.length - 1) {
+                            cell.left = 1.5 * (game.cardWidth + game.gap) + game.gap;
+                        }
+                        cell.card.left = cell.left;
+                        cell.card.element.style.setProperty("left", cell.card.left + "em");
+                        cell.top = row * (4.5 + game.gap);
+                        cell.card.top = cell.top;
+                        cell.card.element.style.setProperty("top", cell.card.top + "em");
+                        cell.card.element.style.setProperty("width", game.cardWidth + "em");
+                    }
+                }
+                width = 3 * (game.cardWidth + game.gap) + game.cardWidth
+                for(let banner of document.getElementsByClassName("banner")) {
+                    banner.style.setProperty("width", width + "em");
+                }
+            }
+            bounceCards(match) {
+                this.counter = this.selectedCards.length;
+                for(let card of this.selectedCards) {
+                    card.vy = -0.3;
+                }
+                game.timer = setInterval(game.selectedCards[0].bounce.bind(game.selectedCards[0]), 7, match);
+            }
+            jiggleCards() {
+                let i = 0
+                let jiggleAmplitude = 0.75;
+                this.timer = setInterval(function() {
+                    let j = i % game.sine.length;
+                    for(let card of game.selectedCards) {
+                        card.element.style.setProperty("left", card.cell.left + game.sine[j] * jiggleAmplitude + "em");
+                    }
+                    i++
+                    if(i > 2 * game.sine.length) {
+                        clearInterval(game.timer);
+                    }
+                }, 10);
+            }
+            selectCardsToMove() {
+                let matchedCategory = this.selectedCards[0].category;
+                //target selected cards to the highest available position
+                let row = this.matchedCategories.length;
+                // //if this is the last row, just display the matched category
+                // if(row == 3) {
+                //     this.displayCategory(matchedCategory);
+                //     return;
+                // }
+                for(let i = 0; i < this.selectedCards.length; i++) {
+                    let card = this.selectedCards[i];
+                    let targetCell = this.cells.find(cell => cell.row == row && cell.col == i);
+                    //only target cells for cards that need to move
+                    if(card.cell != targetCell) {
+                        card.targetCell = targetCell;
+                    }
+                }
+                //mark all cards currently in the highest available position
+                let cardsToBeMoved = this.cards.filter(card => card.cell.row == row);
+                //eliminate cards from this array that will not need to be moved
+                cardsToBeMoved = cardsToBeMoved.filter(card => card.cell != card.targetCell);
+                let cardsToBeMovedToDifferentRow = cardsToBeMoved.filter(card => card.category != matchedCategory);
+                //mark all the holes that will occur when the matched cards are moved to their new row.
+                let cellsToFill = this.selectedCards.filter(card => card.cell.row != row).map(card => card.cell);
+                //target new cells to the cards to be moved to a different row
+                for(let i = 0; i < cardsToBeMovedToDifferentRow.length; i++) {
+                    let card = cardsToBeMovedToDifferentRow[i];
+                    let cell = cellsToFill[i];
+                    card.targetCell = cell;
+                }
+                //now only cards we have provided a target cell to should be moved
+                cardsToBeMoved = this.cards.filter(card => card.targetCell);
+                if(cardsToBeMoved.length > 0) {
+                    for(let card of cardsToBeMoved) {
+                        card.move(card == cardsToBeMoved[cardsToBeMoved.length - 1], matchedCategory);
+                    }
+                    return
+                }
+                //since none of the cards need to be moved just display the category
+                this.displayCategory(matchedCategory);
+            }
+            displayCategory(category) {
+                this.matchedCategories.push(category);
+                let row = this.matchedCategories.length - 1;
+                //find the cards in this row
+                let cards = category.cards;
+                //remove the cards from this row
+                for(let card of cards) {
+                    card.element.remove();
+                }
+                this.deselect();
+                //create a completion banner
+                let banner = document.createElement("div");
+                banner.setAttribute("class", "banner " + category.color);
+                let name = document.createElement("span");
+                name.setAttribute("class", "name");
+                name.textContent = category.name.toUpperCase();
+                let clues = document.createElement("span");
+                clues.setAttribute("class", "clues");
+                clues.textContent = category.clues.sort().join(", ").toUpperCase();
+                banner.appendChild(name);
+                banner.appendChild(clues);
+                this.element.appendChild(banner);
+                let y = row * (4.5 + game.gap);
+                let x = game.gap;
+                let width = 3 * (this.cardWidth + this.gap) + this.cardWidth;
+                banner.style.setProperty("top", y + "em");
+                banner.style.setProperty("left", x + "em");
+                banner.style.setProperty("width", width + "em");
+                let i = 0;
+                let amplitude = 0.25;
+                let timer = setInterval(function() {
+                    let sine = game.sine[i];
+                    banner.style.setProperty("top", y - amplitude * sine + "em");
+                    banner.style.setProperty("left", x - amplitude * sine + "em");
+                    banner.style.setProperty("width", width + 2 * amplitude * sine + "em");
+                    banner.style.setProperty("height", 4.5 + 2 * amplitude * sine + "em");
+                    i++;
+                    if(i > game.sine.length) {
+                        clearInterval(timer);
+                        banner.style.setProperty("top", y + "em");
+                        banner.style.setProperty("left", x + "em");
+                        banner.style.setProperty("width", width + "em");
+                        banner.style.setProperty("height", "4.5em");
+                        game.removeCells(category);
+                        game.removeCards(category);
+                    }
+                
+                }, 20);
+                if(this.matchedCategories.length == 4) {
+                    this.showToast(this.getMistakesRemaining());
+                    this.shuffleButton.setAttribute("disabled", true);
+                }
+            }
+            showToast(mistakesRemaining) {
+                    let text = "One away..."
+                    let praise = ["Phew", "Solid", "Great", "Perfect"];
+                    if(mistakesRemaining) {
+                        text = praise[mistakesRemaining - 1]
+                    }
+                    let toast = document.getElementById("toast");
+                    toast.textContent = text;
+                    let time = 0;
+                    let interval = 20;
+                    let rampUpTime = 1000;
+                    let holdTime = 1000;
+                    let fadeTime = 1000;
+                    let timer = setInterval(function() {
+                        time = time + interval;
+                        if(time < rampUpTime) {
+                            let opacity = Number(toast.style.getPropertyValue("opacity"));
+                            opacity = opacity + interval / rampUpTime;
+                            toast.style.setProperty("opacity", opacity);
+                            return;
+                        }
+                        if(time > rampUpTime + holdTime) {
+                            let opacity = Number(toast.style.getPropertyValue("opacity"));
+                            opacity = opacity - interval / fadeTime;
+                            toast.style.setProperty("opacity", opacity);
+                        }
+                        if(time > rampUpTime + holdTime + fadeTime) {
+                            clearInterval(timer);
+                            toast.style.setProperty("opacity", "0");
+                        }
+                    }, interval)
+            }
+        }
+        class Card {
+            constructor(category, clue, game) {
+                this.category = category;
+                this.clue = clue;
+                this.game = game;
+                this.isSelected = false;
+                let div = document.createElement("div");
+                div.setAttribute("class", "card");
+                let span = document.createElement("span");
+                span.textContent = clue;
+                this.fontSize = 2 - Math.max(6, mostCharacters(clue)) / 8;
+                span.style.setProperty("font-size", this.fontSize + "em");
+                div.appendChild(span);
+                this.element = div;
+                div.card = this;
+                div.addEventListener("pointerdown", this.click, false);
+                this.element.style.setProperty("width", game.cardWidth + "em");
+                this.top = null;
+                this.left = null;
+                this.cell = null;
+                category.cards.push(this);
+                this.targetCell = null;
+                this.vy = -0.3;
+            }
+            click(event) {
+                event.preventDefault();
+                let card = this.card;
+                let selectedCards = this.card.game.selectedCards;
+                if(card.isSelected) {
+                    card.deselect();
+                    if(selectedCards.length == 3) {
+                        card.game.submit.setAttribute("disabled", "");
+                    }
+                    return
+                }
+                if(selectedCards.length < 4) {
+                    card.select(selectedCards);
+                    if(selectedCards.length == 4) {
+                        card.game.submit.removeAttribute("disabled");
+                    }
+                }
+            }
+            select(selectedCards) {
+                if(selectedCards.length == 0) {
+                    this.game.deselectButton.removeAttribute("disabled");
+                    this.game.deselectButton.addEventListener("pointerdown", this.game.deselect, false);
+                }
+                selectedCards.push(this);
+                if(selectedCards.length == 4) {
+                    this.game.submit.addEventListener("pointerdown", this.game.enter, false);
+                }
+                this.toggle();
+            }
+            deselect() {
+                let selectedCards = this.game.selectedCards;
+                this.game.submit.setAttribute("disabled", "")
+                selectedCards.splice(selectedCards.indexOf(this), 1);
+                if(this.game.selectedCards.length == 3) {
+                    this.game.submit.removeEventListener("pointerdown", this.game.enter, false);
+                }
+                this.toggle();
+                if(this.game.selectedCards.length == 0) {
+                    this.game.deselectButton.setAttribute("disabled", "");
+                    this.game.deselectButton.removeEventListener("pointerdown", this.game.deselect, false);
+                }
+            }
+            toggle() {
+                this.element.classList.toggle("selected");
+                this.isSelected = this.element.classList.contains("selected");
+            }
+            place(cell) {
+                this.game.element.appendChild(this.element);
+                this.element.style.setProperty("top", cell.top + "em");
+                this.element.style.setProperty("left", cell.left + "em");
+                cell.card = this;
+                this.cell = cell;
+                this.top = cell.top;
+                this.left = cell.left;
+            }
+            bounce(match) {
+                this.top = this.top + this.vy;
+                this.vy = this.vy + 0.02;
+                this.element.style.setProperty("top", this.top + "em");
+                if(this.top > this.cell.top) {
+                    this.top = this.cell.top;
+                    this.element.style.setProperty("top", this.cell.top + "em");
+                    clearInterval(game.timer);
+                    //if we have not mad it through all of the selected cards
+                    if(game.counter > 1) {
+                        game.counter--;
+                        game.timer = setInterval(game.selectedCards[game.selectedCards.length - game.counter].bounce.bind(game.selectedCards[game.selectedCards.length - game.counter]), 7, match);
+                        return;
+                    }
+                    //if all of the selected cards are in the same category
+                    if(match) {
+                        game.selectCardsToMove();
+                        return;
+                    }
+                    //if there was no match take away a dot
+                    document.getElementsByClassName("dot")[0].remove();
+                    //jiggle the cards
+                    game.jiggleCards();
+                    //if not all of the cards are from the same category
+                    let mistakes = this.game.getMistakesRemaining();
+                    //if there are no more mistakes remaining
+                    if(mistakes == 0) {
+                        //Show the answers
+                        let unmatchedCategories = this.game.categories.filter(category => !this.game.matchedCategories.includes(category));
+                        for (let category of unmatchedCategories) {
+                            this.game.matchedCategories.push(category);
+                            this.game.displayCategory(category);
+                        }
+                        return
+                    }
+                    //since there are mistakes remaining, indicate that the user made a mistake
+                    game.showToast(false);
+                }
+            }
+            move(isLastCard, matchedCategory) {
+                let xi = this.cell.left;
+                let xf = this.targetCell.left;
+                let yi = this.cell.top;
+                let yf = this.targetCell.top;
+                let duration = 500;
+                let interval = 20;
+                let numberOfIntervals = duration / interval;
+                let dy = (yf - yi) / numberOfIntervals;
+                let dx = (xf - xi) / numberOfIntervals;
+                let card = this;
+                let timer = setInterval(function() {
+                    card.top = card.top + dy;
+                    card.element.style.setProperty("top", card.top + "em");
+                    card.left = card.left + dx;
+                    card.element.style.setProperty("left", card.left + "em");
+                    if(Math.abs(card.top - card.targetCell.top) <= Math.abs(dy) && Math.abs(card.left - card.targetCell.left) <= Math.abs(dx)) {
+                        clearInterval(timer);
+                        card.left = card.targetCell.left;
+                        card.element.style.setProperty("left", card.targetCell.left + "em");
+                        card.top = card.targetCell.top;
+                        card.element.style.setProperty("top", card.targetCell.top + "em");
+                        card.cell = card.targetCell;
+                        card.cell.card = card;
+                        card.targetCell = null;
+                        if(isLastCard) {
+                            card.game.displayCategory(matchedCategory);
+                        }
+                    }
+                }, interval);
+            }
+        }
+        window.addEventListener('load', startGame, false);
+        let game = null;
+        function startGame() {
+            game = new Game(document.getElementById("game"),
+            [
+                {
+                    name: "People in Nancy's Family",
+                    color: "green",
+                    clues: ["David", "Joan", "Barry", "Douglas"],
+                    cards: []
+                },
+                {
+                    name: "Things Nancy is Really Good At",
+                    color: "blue",
+                    clues: ["sewing", "knitting", "Spelling Bee", "Italian"],
+                    cards: []
+                },
+                {
+                    name: "Long-time Friends of Nancy",
+                    color: "yellow",
+                    clues: ["Kim", "Jacquie", "Catherine", "Emily"],
+                    cards: []
+                },
+                {
+                    name: "Streets Nancy has Lived on",
+                    color: "purple",
+                    clues: ["Bedell", "Magill", "Delaware", "Pemberton"],
+                    cards: []
+                },
+                {
+                    name: false,
+                    color: false,
+                    clues: ["Spice"],
+                    cards: []
+                }
+            ]);
+            window.addEventListener('resize', game.resize, false);
+            game.resize();
+        }
+        
+        function getRectInEm(element) {
+            // 1. Get the dimensions in pixels
+            const rect = element.getBoundingClientRect();
+            
+            // 2. Get the element's computed font-size in pixels (returns a string like "16px")
+            const computedFontSize = window.getComputedStyle(element).fontSize;
+            const fontSizePx = parseFloat(computedFontSize);
+
+            // 3. Divide pixel values by the font-size
+            return {
+                width: rect.width / fontSizePx,
+                height: rect.height / fontSizePx,
+                top: rect.top / fontSizePx,
+                left: rect.left / fontSizePx,
+                right: rect.right / fontSizePx,
+                bottom: rect.bottom / fontSizePx
+            };
+        }
+        function mostCharacters(text) {
+            let array = text.split(" ")
+            return array.reduce(function(word, currentWord) {
+                return currentWord.length > word.length ? currentWord : word
+            }, "").length;
+        }
+    </script>
+</body>
+</html>
