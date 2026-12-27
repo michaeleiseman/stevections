@@ -18,7 +18,7 @@
             margin: 0 auto;
             width: 100%;
             max-width: 900px;
-            height: 24.5em;
+            height: 27em;
             box-sizing: border-box;
         }
         .card {
@@ -26,7 +26,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 4.5em;
+            height: 5em;
             border-radius: 0.3em;
             background-color: rgb(237, 237, 226);
             font-weight: bold;
@@ -137,7 +137,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 4.5em;
+            height: 5em;
             color: rgb(18, 18, 18);
             gap: 0.25em;
         }
@@ -290,7 +290,7 @@
                         cells.push(
                             {
                                 left: left,
-                                top: row * (4.5 + this.gap),
+                                top: row * (5 + this.gap),
                                 row: row,
                                 col: col,
                                 card: null
@@ -304,7 +304,7 @@
                 let width = getRectInEm(game.element).width;
                 game.cardWidth = (width - 5 * game.gap) / 4;
                 for(let row = 0; row < game.categories.length; row++) {
-                    for(let col = 0; col < game.categories[0].clues.length; col++) {
+                    for(let col = 0; col < game.categories[row].clues.length; col++) {
                         let cell = game.cells[4 * row + col];
                         cell.left = col * (game.cardWidth + game.gap) + game.gap;
                         if(row == game.categories.length - 1) {
@@ -312,7 +312,7 @@
                         }
                         cell.card.left = cell.left;
                         cell.card.element.style.setProperty("left", cell.card.left + "em");
-                        cell.top = row * (4.5 + game.gap);
+                        cell.top = row * (5 + game.gap);
                         cell.card.top = cell.top;
                         cell.card.element.style.setProperty("top", cell.card.top + "em");
                         cell.card.element.style.setProperty("width", game.cardWidth + "em");
@@ -407,7 +407,7 @@
                 banner.appendChild(name);
                 banner.appendChild(clues);
                 this.element.appendChild(banner);
-                let y = row * (4.5 + game.gap);
+                let y = row * (5 + game.gap);
                 let x = game.gap;
                 let width = 3 * (this.cardWidth + this.gap) + this.cardWidth;
                 banner.style.setProperty("top", y + "em");
@@ -420,14 +420,14 @@
                     banner.style.setProperty("top", y - amplitude * sine + "em");
                     banner.style.setProperty("left", x - amplitude * sine + "em");
                     banner.style.setProperty("width", width + 2 * amplitude * sine + "em");
-                    banner.style.setProperty("height", 4.5 + 2 * amplitude * sine + "em");
+                    banner.style.setProperty("height", 5 + 2 * amplitude * sine + "em");
                     i++;
                     if(i > game.sine.length) {
                         clearInterval(timer);
                         banner.style.setProperty("top", y + "em");
                         banner.style.setProperty("left", x + "em");
                         banner.style.setProperty("width", width + "em");
-                        banner.style.setProperty("height", "4.5em");
+                        banner.style.setProperty("height", "5em");
                         game.removeCells(category);
                         game.removeCards(category);
                     }
